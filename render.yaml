@@ -29,8 +29,6 @@ services:
         value: /app/data/storage
       - key: MAX_TOTAL_STORAGE_MB
         value: "500"
-      - key: LOGTO_API_RESOURCE
-        value: https://api.docstore.local
 
       # Automatically wired to the managed PostgreSQL database below!
       - key: DATABASE_URL

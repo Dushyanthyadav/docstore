@@ -7,7 +7,7 @@ pub struct Config {
     pub logto_endpoint: String,
     pub logto_app_id: String,
     pub logto_app_secret: String,
-    pub logto_api_resource: String,
+    pub logto_api_resource: Option<String>,
     pub app_base_url: String,
     pub bind_addr: String,
     pub storage_dir: PathBuf,
@@ -86,12 +86,19 @@ impl Config {
         }
         let max_total_storage_bytes = max_storage_mb * 1024 * 1024;
 
+        // Optional on Logto Cloud Free tier (which allows 0 custom API resources);
+        // when set (e.g. self-hosted Logto or Pro), enables RFC 8707 JWT access-token RBAC.
+        let logto_api_resource = std::env::var("LOGTO_API_RESOURCE")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty() && !v.contains("replace_with"));
+
         Ok(Self {
             database_url: req("DATABASE_URL")?,
             logto_endpoint: req("LOGTO_ENDPOINT")?.trim_end_matches('/').to_string(),
             logto_app_id: req("LOGTO_APP_ID")?,
             logto_app_secret: req("LOGTO_APP_SECRET")?,
-            logto_api_resource: req("LOGTO_API_RESOURCE")?,
+            logto_api_resource,
             app_base_url,
             bind_addr,
             storage_dir: PathBuf::from(req("STORAGE_DIR")?),

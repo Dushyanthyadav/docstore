@@ -27,6 +27,7 @@ pub struct VerifiedLogin {
 #[derive(Deserialize)]
 struct TokenEndpointResponse {
     id_token: Option<String>,
+    #[serde(default)]
     access_token: String,
 }
 
@@ -102,8 +103,13 @@ impl OidcClient {
             qp.append_pair("client_id", &config.logto_app_id);
             qp.append_pair("redirect_uri", &redirect_uri);
             qp.append_pair("response_type", "code");
-            qp.append_pair("scope", "openid profile docs:read docs:write");
-            qp.append_pair("resource", &config.logto_api_resource);
+            if let Some(resource) = &config.logto_api_resource {
+                qp.append_pair("scope", "openid profile docs:read docs:write");
+                qp.append_pair("resource", resource);
+            } else {
+                // Logto Cloud Free tier mode: pure OIDC authentication without custom API resources
+                qp.append_pair("scope", "openid profile");
+            }
             qp.append_pair("code_challenge", code_challenge);
             qp.append_pair("code_challenge_method", "S256");
             qp.append_pair("state", state);
@@ -141,17 +147,21 @@ impl OidcClient {
     ) -> Result<VerifiedLogin, AppError> {
         let redirect_uri = format!("{}/auth/callback", config.app_base_url);
 
+        let mut form_params = vec![
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("redirect_uri", redirect_uri.as_str()),
+            ("code_verifier", code_verifier),
+        ];
+        if let Some(resource) = &config.logto_api_resource {
+            form_params.push(("resource", resource.as_str()));
+        }
+
         let resp = self
             .http
             .post(&self.token_endpoint)
             .basic_auth(&config.logto_app_id, Some(&config.logto_app_secret))
-            .form(&[
-                ("grant_type", "authorization_code"),
-                ("code", code),
-                ("redirect_uri", redirect_uri.as_str()),
-                ("code_verifier", code_verifier),
-                ("resource", config.logto_api_resource.as_str()),
-            ])
+            .form(&form_params)
             .send()
             .await
             .map_err(|e| AppError::Internal(format!("Token request to Logto failed: {e}")))?;
@@ -185,21 +195,26 @@ impl OidcClient {
             return Err(AppError::Unauthorized("ID token nonce mismatch"));
         }
 
-        // 2. Verify Access Token (proves WHAT RBAC scopes Logto granted for `logto_api_resource`)
-        let access_claims: AccessTokenClaims = self
-            .verify_jwt(&tokens.access_token, &config.logto_api_resource)
-            .await?;
+        // 2. If `LOGTO_API_RESOURCE` is configured (self-hosted Logto / Pro), verify the
+        //    scoped JWT Access Token; otherwise (Logto Cloud Free tier), grant standard user scopes.
+        let scopes = if let Some(resource) = &config.logto_api_resource {
+            let access_claims: AccessTokenClaims =
+                self.verify_jwt(&tokens.access_token, resource).await?;
 
-        if !constant_time_eq(access_claims.sub.as_bytes(), id_claims.sub.as_bytes()) {
-            return Err(AppError::Unauthorized(
-                "Subject mismatch between ID token and access token",
-            ));
-        }
+            if !constant_time_eq(access_claims.sub.as_bytes(), id_claims.sub.as_bytes()) {
+                return Err(AppError::Unauthorized(
+                    "Subject mismatch between ID token and access token",
+                ));
+            }
+            access_claims.scope
+        } else {
+            "docs:read docs:write".to_string()
+        };
 
         Ok(VerifiedLogin {
             subject: id_claims.sub,
             username: id_claims.username.or(id_claims.name),
-            scopes: access_claims.scope,
+            scopes,
         })
     }
 
