@@ -1,0 +1,7 @@
+# Secrets, local storage, and build artifacts MUST NEVER enter Docker build context!
+.env
+.git
+.vscode
+/target
+/storage
+*.log

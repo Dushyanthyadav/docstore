@@ -1,0 +1,78 @@
+services:
+  # 1. Isolated database strictly for Logto (passwords, OIDC signing keys).
+  # Notice: NO host `ports:` mapping! Even programs on your host machine cannot
+  # talk to this database directly; only the `logto` container on `identity_net` can.
+  logto-db:
+    image: postgres:17-alpine
+    container_name: docstore-logto-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${LOGTO_DB_USER}
+      POSTGRES_PASSWORD: ${LOGTO_DB_PASSWORD}
+      POSTGRES_DB: ${LOGTO_DB_NAME}
+    volumes:
+      - logto_pg_data:/var/lib/postgresql/data
+    networks:
+      - identity_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # 2. Logto Identity Provider (Registration, Authn, Authz)
+  # Port 3001 = OIDC / Login experience
+  # Port 3002 = Logto Admin Console (where we configure our app)
+  logto:
+    image: ghcr.io/logto-io/logto:latest
+    container_name: docstore-logto
+    restart: unless-stopped
+    depends_on:
+      logto-db:
+        condition: service_healthy
+    entrypoint: ["sh", "-c", "npm run cli db seed -- --swe && npm start"]
+    ports:
+      - "127.0.0.1:3001:3001"
+      - "127.0.0.1:3002:3002"
+    environment:
+      # TRUST_PROXY_HEADER=0 locally so nobody can spoof X-Forwarded-For/Proto headers.
+      # (In production behind a reverse proxy like Caddy/Nginx, set this to 1.)
+      TRUST_PROXY_HEADER: "0"
+      DB_URL: postgres://${LOGTO_DB_USER}:${LOGTO_DB_PASSWORD}@logto-db:5432/${LOGTO_DB_NAME}
+      ENDPOINT: http://localhost:3001
+      ADMIN_ENDPOINT: http://localhost:3002
+    networks:
+      - identity_net
+
+  # 3. Isolated database strictly for our Rust application's document metadata.
+  # Bound ONLY to 127.0.0.1:5433 (so it doesn't collide with host Postgres on 5432,
+  # and never binds to 0.0.0.0 which bypasses Linux UFW in Docker!).
+  docstore-db:
+    image: postgres:17-alpine
+    container_name: docstore-app-db
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: ${DOCSTORE_DB_USER}
+      POSTGRES_PASSWORD: ${DOCSTORE_DB_PASSWORD}
+      POSTGRES_DB: ${DOCSTORE_DB_NAME}
+    volumes:
+      - docstore_pg_data:/var/lib/postgresql/data
+    networks:
+      - app_db_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+networks:
+  identity_net:
+    driver: bridge
+  app_db_net:
+    driver: bridge
+
+volumes:
+  logto_pg_data:
+  docstore_pg_data:

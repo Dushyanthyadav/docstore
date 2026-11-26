@@ -1,0 +1,13 @@
+# Secrets & local config (NEVER commit .env)
+.env
+
+# Rust build artifacts
+/target
+
+# Private user-uploaded files (stored outside web root)
+/storage
+
+# OS / Editor files
+.DS_Store
+*.swp
+.vscode/

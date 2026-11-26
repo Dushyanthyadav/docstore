@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DocStore — Private Document Vault</title>
+    <link rel="stylesheet" href="/styles.css?v=3" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div>
+          <h1 class="brand">DocStore</h1>
+          <p class="subtitle">Private document storage secured with Logto OIDC &amp; Rust</p>
+        </div>
+        <div id="user-bar" class="user-bar" hidden>
+          <span class="user-meta">
+            Signed in as <strong id="user-name"></strong>
+            (<code id="user-scopes"></code>)
+          </span>
+          <button id="logout-btn" class="btn" type="button">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="status-banner" class="banner" role="alert" hidden></div>
+
+      <!-- Logged-out view -->
+      <section id="logged-out" class="card" hidden>
+        <h2>Welcome</h2>
+        <p>
+          Create an account or sign in to upload, view, download, and manage your private documents.
+          Passwords and authentication are handled by Logto; files are isolated per account.
+        </p>
+        <div class="actions">
+          <a class="btn primary" href="/auth/login">Sign In</a>
+          <a class="btn" href="/auth/register">Create Account</a>
+        </div>
+      </section>
+
+      <!-- Logged-in view -->
+      <section id="logged-in" hidden>
+        <div class="card">
+          <div class="section-header">
+            <h2>Upload Document</h2>
+            <span class="hint">Storage: <strong id="storage-meter">0 B / 500.00 MiB</strong></span>
+          </div>
+          <p class="hint">
+            Max 25 MiB per file (500 MiB total server storage). Allowed formats: PDF, TXT, MD, CSV, JSON, PNG, JPG, WEBP, Office docs, ZIP.
+          </p>
+          <form id="upload-form" class="upload-form">
+            <input id="file-input" name="file" type="file" required />
+            <button id="upload-btn" class="btn primary" type="submit">Upload</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="section-header">
+            <h2>Your Documents</h2>
+            <button id="refresh-btn" class="btn small" type="button">Refresh</button>
+          </div>
+          <p id="empty-state" class="hint" hidden>No documents uploaded yet.</p>
+          <div class="table-wrap">
+            <table id="docs-table" class="docs-table" hidden>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th>Size</th>
+                  <th>SHA-256</th>
+                  <th>Uploaded</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="docs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="/app.js?v=3"></script>
+  </body>
+</html>
