@@ -3,83 +3,324 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DocStore — Private Document Vault</title>
-    <link rel="stylesheet" href="/styles.css?v=3" />
+    <title>DocStore — Private Cryptographic Document Vault</title>
+    <link rel="stylesheet" href="/styles.css?v=4" />
   </head>
   <body>
+    <!-- Top Navigation Bar -->
     <header class="topbar">
       <div class="topbar-inner">
-        <div>
-          <h1 class="brand">DocStore</h1>
-          <p class="subtitle">Private document storage secured with Logto OIDC, simple javascript and html &amp; Rust</p>
-        </div>
-        <div id="user-bar" class="user-bar" hidden>
-          <span class="user-meta">
-            Signed in as <strong id="user-name"></strong>
-            (<code id="user-scopes"></code>)
+        <a href="/" class="brand-link" aria-label="DocStore Home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <rect x="9" y="12" width="6" height="5" rx="1"></rect>
+            </svg>
           </span>
-          <button id="logout-btn" class="btn" type="button">Sign Out</button>
+          <span class="brand-name">DocStore</span>
+          <span class="brand-tag">VAULT</span>
+        </a>
+
+        <div id="nav-guest" class="nav-actions" hidden>
+          <a class="btn btn-ghost btn-sm" href="/auth/login">Sign in</a>
+          <a class="btn btn-primary btn-sm" href="/auth/register">Create account</a>
+        </div>
+
+        <div id="user-bar" class="user-bar" hidden>
+          <div class="scope-group" id="scope-pills" aria-label="Active permissions"></div>
+          <div class="user-chip">
+            <span class="user-avatar" id="user-avatar" aria-hidden="true">U</span>
+            <span class="user-name" id="user-name"></span>
+          </div>
+          <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">
+            Sign out
+          </button>
         </div>
       </div>
     </header>
 
-    <main class="container">
-      <div id="status-banner" class="banner" role="alert" hidden></div>
+    <main class="shell">
+      <!-- Loading skeleton while /api/me resolves -->
+      <div id="boot-loader" class="boot-loader" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Verifying session integrity…</span>
+      </div>
 
-      <!-- Logged-out view -->
-      <section id="logged-out" class="card" hidden>
-        <h2>Welcome</h2>
-        <p>
-          Create an account or sign in to upload, view, download, and manage your private documents.
-          Passwords and authentication are handled by Logto; files are isolated per account.
-        </p>
-        <div class="actions">
-          <a class="btn primary" href="/auth/login">Sign In</a>
-          <a class="btn" href="/auth/register">Create Account</a>
+      <!-- Status / Error Notification Banner -->
+      <div id="status-banner" class="banner" role="alert" hidden>
+        <span id="banner-text" class="banner-text"></span>
+        <button id="banner-close" class="banner-close" type="button" aria-label="Dismiss notification">×</button>
+      </div>
+
+      <!-- ===================================================================
+           VIEW 1: POLISHED SIGN-IN & REGISTRATION LANDING
+           =================================================================== -->
+      <section id="logged-out" class="auth-stage" hidden>
+        <div class="auth-hero">
+          <div class="eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>OIDC ES384 · ZERO-TRUST DOCUMENT VAULT</span>
+          </div>
+
+          <h1 class="hero-title">
+            Private storage engineered so nobody else can read a byte.
+          </h1>
+
+          <p class="hero-lead">
+            Upload, verify, and retrieve sensitive files inside an isolated Rust &amp; PostgreSQL vault.
+            Passwords never touch this server—authentication is delegated via PKCE-hardened OpenID Connect.
+          </p>
+
+          <dl class="spec-list">
+            <div class="spec-item">
+              <dt>
+                <span class="spec-index">01</span>
+                Origin-Isolated Identity
+              </dt>
+              <dd>
+                Logto OIDC with <code>S256</code> PKCE, pinned <code>ES384</code> JWT verification, and
+                <code>SHA-256</code> hashed server-side sessions.
+              </dd>
+            </div>
+            <div class="spec-item">
+              <dt>
+                <span class="spec-index">02</span>
+                Streaming Checksums &amp; Sandboxed Delivery
+              </dt>
+              <dd>
+                Every upload is hashed on the fly, renamed to a random UUIDv4 outside the web root,
+                and served with <code>CSP: sandbox</code>.
+              </dd>
+            </div>
+            <div class="spec-item">
+              <dt>
+                <span class="spec-index">03</span>
+                Strict Per-Account Isolation
+              </dt>
+              <dd>
+                Parameterized ownership guards and constant-time <code>X-CSRF-Token</code> verification
+                protect every state-changing request.
+              </dd>
+            </div>
+          </dl>
         </div>
+
+        <aside class="auth-panel" aria-label="Account access">
+          <div class="auth-card">
+            <div class="auth-card-header">
+              <div class="vault-seal" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+              </div>
+              <h2>Access Your Vault</h2>
+              <p>Sign in with your existing credentials or provision a new isolated vault in seconds.</p>
+            </div>
+
+            <div class="auth-cta-stack">
+              <a class="btn btn-primary btn-lg btn-full" href="/auth/login">
+                <span>Sign in to DocStore</span>
+                <span class="btn-arrow" aria-hidden="true">→</span>
+              </a>
+
+              <div class="auth-divider">
+                <span>New to DocStore?</span>
+              </div>
+
+              <a class="btn btn-secondary btn-lg btn-full" href="/auth/register">
+                Create a free account
+              </a>
+            </div>
+
+            <div class="auth-footnote">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <p>
+                You’ll briefly redirect to our dedicated OIDC identity endpoint so your password remains
+                isolated by browser Same-Origin Policy.
+              </p>
+            </div>
+          </div>
+        </aside>
       </section>
 
-      <!-- Logged-in view -->
-      <section id="logged-in" hidden>
-        <div class="card">
-          <div class="section-header">
-            <h2>Upload Document</h2>
-            <span class="hint">Storage: <strong id="storage-meter">0 B / 500.00 MiB</strong></span>
-          </div>
-          <p class="hint">
-            Max 25 MiB per file (500 MiB total server storage). Allowed formats: PDF, TXT, MD, CSV, JSON, PNG, JPG, WEBP, Office docs, ZIP.
-          </p>
-          <form id="upload-form" class="upload-form">
-            <input id="file-input" name="file" type="file" required />
-            <button id="upload-btn" class="btn primary" type="submit">Upload</button>
-          </form>
+      <!-- ===================================================================
+           VIEW 2: AUTHENTICATED DOCUMENT VAULT DASHBOARD
+           =================================================================== -->
+      <section id="logged-in" class="dashboard" hidden>
+        <!-- Top Metrics Strip -->
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Server Vault Capacity</span>
+              <span id="storage-pct" class="kpi-badge">0%</span>
+            </div>
+            <div class="kpi-value" id="storage-meter">0 B / 500.00 MiB</div>
+            <svg class="quota-bar" viewBox="0 0 200 6" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="quota-track" x="0" y="0" width="200" height="6" rx="3"></rect>
+              <rect id="quota-fill" class="quota-fill" x="0" y="0" width="0" height="6" rx="3"></rect>
+            </svg>
+            <p class="kpi-sub" id="storage-remaining">500.00 MiB available across instance</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Your Stored Files</span>
+              <span class="kpi-badge subtle">Max 50</span>
+            </div>
+            <div class="kpi-value"><span id="doc-count">0</span> <span class="kpi-unit">documents</span></div>
+            <p class="kpi-sub" id="user-bytes-sub">0 B in your personal vault</p>
+          </article>
+
+          <article class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Session Security</span>
+              <span class="kpi-badge verified">Verified</span>
+            </div>
+            <div class="kpi-value kpi-mono" id="user-sub-short">HttpOnly · Lax</div>
+            <p class="kpi-sub">CSRF token active · SHA-256 file hashing</p>
+          </article>
         </div>
 
-        <div class="card">
-          <div class="section-header">
-            <h2>Your Documents</h2>
-            <button id="refresh-btn" class="btn small" type="button">Refresh</button>
+        <!-- Upload Dropzone Card -->
+        <section class="panel upload-panel" aria-labelledby="upload-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="upload-heading">Deposit Document</h2>
+              <p class="panel-subtitle">
+                Max 25 MiB per file. Allowed: PDF, TXT, MD, CSV, JSON, PNG, JPG, WEBP, Office docs, ZIP.
+              </p>
+            </div>
           </div>
-          <p id="empty-state" class="hint" hidden>No documents uploaded yet.</p>
-          <div class="table-wrap">
-            <table id="docs-table" class="docs-table" hidden>
+
+          <form id="upload-form" class="upload-form">
+            <label id="dropzone" for="file-input" class="dropzone">
+              <input id="file-input" name="file" type="file" class="sr-only-input" required />
+              <span class="dropzone-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+              </span>
+              <span class="dropzone-title" id="dropzone-title">
+                Drop a file here, or <span class="dropzone-underline">browse from your device</span>
+              </span>
+              <span class="dropzone-hint" id="dropzone-hint">
+                Stored privately outside web root with 0600 permissions &amp; automatic SHA-256 digest
+              </span>
+            </label>
+
+            <div id="selected-file-bar" class="selected-file-bar" hidden>
+              <div class="selected-file-info">
+                <span id="selected-ext" class="ext-badge">FILE</span>
+                <div>
+                  <div id="selected-name" class="selected-name"></div>
+                  <div id="selected-size" class="selected-size"></div>
+                </div>
+              </div>
+              <div class="selected-file-actions">
+                <button id="clear-file-btn" class="btn btn-ghost btn-sm" type="button">Clear</button>
+                <button id="upload-btn" class="btn btn-primary" type="submit">
+                  Upload to Vault
+                </button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- Document Vault Table Panel -->
+        <section class="panel" aria-labelledby="vault-heading">
+          <div class="vault-toolbar">
+            <div>
+              <h2 id="vault-heading">Your Vault</h2>
+              <p class="panel-subtitle" id="vault-filter-summary">All stored documents</p>
+            </div>
+
+            <div class="toolbar-controls">
+              <div class="search-box">
+                <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input
+                  id="search-input"
+                  class="search-input"
+                  type="search"
+                  placeholder="Filter by name or type…"
+                  aria-label="Filter documents by filename or type"
+                />
+              </div>
+
+              <select id="sort-select" class="sort-select" aria-label="Sort documents">
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="largest">Largest size</option>
+                <option value="name">Name (A–Z)</option>
+              </select>
+
+              <button id="refresh-btn" class="btn btn-secondary btn-sm" type="button">
+                Refresh
+              </button>
+            </div>
+          </div>
+
+          <!-- Empty Vault State -->
+          <div id="empty-state" class="empty-state" hidden>
+            <div class="empty-icon" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+            </div>
+            <h3 id="empty-title">Your vault is empty</h3>
+            <p id="empty-desc">Drop a PDF, note, spreadsheet, or archive above to store your first document.</p>
+          </div>
+
+          <!-- Documents Table -->
+          <div id="table-wrap" class="table-wrap" hidden>
+            <table id="docs-table" class="docs-table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Type</th>
+                  <th>Document</th>
                   <th>Size</th>
-                  <th>SHA-256</th>
+                  <th>SHA-256 Digest</th>
                   <th>Uploaded</th>
-                  <th>Actions</th>
+                  <th class="th-actions">Actions</th>
                 </tr>
               </thead>
               <tbody id="docs-tbody"></tbody>
             </table>
           </div>
-        </div>
+        </section>
       </section>
     </main>
 
-    <script src="/app.js?v=3"></script>
+    <!-- Accessible Confirmation Modal for Deletion -->
+    <dialog id="delete-dialog" class="modal">
+      <div class="modal-body">
+        <div class="modal-icon-danger" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+          </svg>
+        </div>
+        <h3>Permanently delete document?</h3>
+        <p>
+          <strong id="modal-doc-name"></strong> will be erased from PostgreSQL and unlinked from private disk storage immediately. This action cannot be undone.
+        </p>
+        <div class="modal-actions">
+          <button id="modal-cancel" class="btn btn-secondary" type="button">Cancel</button>
+          <button id="modal-confirm" class="btn btn-danger-solid" type="button">Delete permanently</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script src="/app.js?v=4"></script>
   </body>
 </html>
